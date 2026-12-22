@@ -8,7 +8,7 @@ let package = Package(
         // The one third-party dependency: Sparkle installs updates. Pinned to an exact
         // version. Dependabot proposes bumps; scripts/sparkle-tools.sh takes the command line
         // tools from the same SwiftPM download, so they always match.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
     ],
     targets: [
         .executableTarget(
