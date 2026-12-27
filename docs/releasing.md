@@ -94,7 +94,7 @@ It can't prove: anything macOS checks that is not in this list, like Gatekeeper 
 
 ### CI gate: `scripts/require-ci.sh`
 
-`release.yml` builds and signs, but runs no tests, state walk, live launch or end-to-end test of its own. Those ran in CI on the commit. So before anything is built, the prepare job checks that the tagged commit is on `main` and that the newest GitHub Actions run of each required check (Build and snapshot, Self-signed build, Scripts and release notes, E2E with fake Spotify) passed on that exact commit. If a check is still running, it waits, up to 60 minutes; if one failed, was cancelled or skipped, the release stops. v0.4.0's tag was pushed 28 seconds after CI on its commit started; with this gate that release would have waited.
+`release.yml` checks the packaged app with a live launch and calls the update test before publishing. It relies on CI for unit tests, the state walk and the fake Spotify test. Before anything is built, the prepare job checks that the tagged commit is on `main` and that the newest GitHub Actions run of each required check (Build and snapshot, Self-signed build, Scripts and release notes, E2E with fake Spotify) passed on that exact commit. If a check is still running, it waits, up to 60 minutes; if one failed, was cancelled or skipped, the release stops. v0.4.0's tag was pushed 28 seconds after CI on its commit started; with this gate that release would have waited.
 
 The list of checks is in the script and must match the required checks of `main`'s branch protection. `scripts/require-ci-test.sh` tests the rule offline on every pull request.
 
@@ -108,7 +108,7 @@ CI opens the ad-hoc, self-signed and Intel builds with `open`, the way a user do
 
 ### Update end to end: `scripts/update-e2e.sh`
 
-Runs in `update-e2e.yml` on pull requests that touch `scripts/`, `Resources/`, `Sources/` or the package, and in every release run before publishing. Any app code counts because Sparkle installs only when no Tonearm window is open, so a window that opens by itself or stays open blocks updates. It is not a required check, since it does not run on every pull request. With a throwaway "Tonearm Self-Signed" certificate and an EdDSA key from Sparkle's `generate_keys`, it builds this commit twice: OLD as 0.0.1 (build 1) and NEW as the version in `Info.plist`, both reading a feed on 127.0.0.1. It packages NEW with `package.sh` and `appcast.sh`, serves it with `python3 -m http.server`, installs OLD in a temporary Applications folder and opens it. Nobody clicks anything: Sparkle checks on launch, downloads in the background, and `Updater.swift` installs at once because no Tonearm window is open. Then it does the same again with OLD built from the newest release tag below NEW, with that release's own scripts, so the updater code that runs is the one users have. That build gets the test feed and key and build 1 in its `Info.plist`, and is signed again with the throwaway certificate.
+Runs in `update-e2e.yml` on pull requests that touch `scripts/`, `Resources/`, `Sources/` or the package, and in every release run before publishing. Any app code counts because a Tonearm window that keeps keyboard focus can delay an update. It is not a required check, since it does not run on every pull request. With a throwaway "Tonearm Self-Signed" certificate and an EdDSA key from Sparkle's `generate_keys`, it builds this commit twice: OLD as 0.0.1 (build 1) and NEW as the version in `Info.plist`, both reading a feed on 127.0.0.1. It packages NEW with `package.sh` and `appcast.sh`, serves it with `python3 -m http.server`, installs OLD in a temporary Applications folder and opens it. Nobody clicks anything: Sparkle checks on launch, downloads in the background, and `Updater.swift` installs at once because no Tonearm window is open. Then it does the same again with OLD built from the newest release tag below NEW, with that release's own scripts, so the updater code that runs is the one users have. That build gets the test feed and key and build 1 in its `Info.plist`, and is signed again with the throwaway certificate.
 
 It proves that, with a certificate that has no Team ID: Sparkle finds the item `appcast.sh` writes, downloads the zip `package.sh` makes, accepts its EdDSA signature and the new app's code signature, replaces the app and relaunches it; the new app's `CFBundleVersion` is NEW's, its signature verifies, it passes the launch gate and stays up 10 seconds with its main thread answering. It also checks that `build-app.sh` refuses the test feed and key without `TONEARM_TEST_UPDATE=1`.
 
@@ -139,7 +139,7 @@ To bump Sparkle, merge Dependabot's weekly pull request, or change the version i
 How it works for users:
 
 - Once a day (`SUScheduledCheckInterval` 86400) the app reads `appcast.xml` from the latest release. Users can turn this off in Settings.
-- A newer `sparkle:version` is downloaded in the background (`SUAutomaticallyUpdate`), checked against `SUPublicEDKey`, and installed the next time no Tonearm window is open. Tonearm restarts by itself.
+- A newer `sparkle:version` is downloaded in the background (`SUAutomaticallyUpdate`), checked against `SUPublicEDKey`, and installed when no Tonearm window has keyboard focus. If a window has focus, Tonearm checks again every minute. Tonearm restarts by itself.
 - Settings > Check for Updates… checks right away and shows Sparkle's window.
 - Sparkle starts only in the real app, never for `--snapshot` or in tests. Its XPC services are removed from the bundle: they are only needed by sandboxed apps.
 
@@ -253,7 +253,7 @@ Changing both at once leaves installed copies unable to update; their users woul
 
 ## Users on v0.2.0 and earlier
 
-v0.1.0 and v0.2.0 have no updater, so they never learn about new versions. Those users install v0.3.0 by hand once, from the release page or `releases/latest/download/Tonearm.dmg`. Because v0.2.0 was ad-hoc signed and v0.3.0 is signed with a certificate, macOS asks one last time for permission to control Spotify. v0.3.0 itself never started on real Macs (see the hardened runtime note above), so its users also install v0.3.1 by hand. From v0.3.1 on, updates come through Sparkle and the permission stays.
+v0.1.0 and v0.2.0 have no updater, so they never learn about new versions. v0.3.0 quits on launch (see the hardened runtime note above). Users of all three versions install the latest release by hand once, from the release page or `releases/latest/download/Tonearm.dmg`. macOS may ask again for permission to control Spotify. From v0.3.1 on, updates come through Sparkle and the permission stays.
 
 ## Why no App Sandbox
 
