@@ -102,8 +102,7 @@ enum ExportParser {
     }
 
     private static func extended(_ row: [String: Any], ts: String) -> ImportRecord? {
-        guard let end = Timestamp.parse(ts) else { return nil }
-        let ms = millis(row["ms_played"])
+        guard let end = Timestamp.parse(ts), let ms = millis(row["ms_played"], endingAt: end) else { return nil }
         let trackURI = string(row["spotify_track_uri"])
         let trackName = string(row["master_metadata_track_name"])
         let episodeURI = string(row["spotify_episode_uri"])
@@ -130,8 +129,7 @@ enum ExportParser {
     }
 
     private static func account(_ row: [String: Any], endTime: String) -> ImportRecord? {
-        guard let end = Timestamp.parse(endTime) else { return nil }
-        let ms = millis(row["msPlayed"])
+        guard let end = Timestamp.parse(endTime), let ms = millis(row["msPlayed"], endingAt: end) else { return nil }
         let r: ImportRecord
         if row["podcastName"] != nil || row["episodeName"] != nil {
             r = ImportRecord(kind: .podcast, title: string(row["episodeName"]), artist: string(row["podcastName"]),
@@ -156,13 +154,11 @@ enum ExportParser {
         return n.boolValue
     }
 
-    private static func millis(_ value: Any?) -> Int64 {
-        if let n = value as? NSNumber {
-            let d = n.doubleValue
-            return d.isFinite && d > 0 ? Int64(d) : 0
-        }
-        if let s = value as? String, let d = Double(s), d.isFinite, d > 0 { return Int64(d) }
-        return 0
+    private static func millis(_ value: Any?, endingAt end: Int64) -> Int64? {
+        let number = (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init)
+        guard let d = number, d > 0 else { return 0 }
+        guard d <= Double(end) - Date.distantPast.timeIntervalSince1970 * 1000 else { return nil }
+        return Int64(d)
     }
 }
 
@@ -210,17 +206,22 @@ enum Timestamp {
             if b[i] == 90 || b[i] == 122 {
                 i += 1
             } else if b[i] == 43 || b[i] == 45 {
-                guard let oh = num(i + 1, 2) else { return nil }
+                guard let oh = num(i + 1, 2), oh < 24 else { return nil }
                 var j = i + 3
-                if j < b.count, b[j] == 58 { j += 1 }
-                let om = num(j, 2) ?? 0
-                if num(j, 2) != nil { j += 2 }
+                var om = 0
+                if j < b.count {
+                    if b[j] == 58 { j += 1 }
+                    guard let minutes = num(j, 2), minutes < 60 else { return nil }
+                    om = minutes
+                    j += 2
+                }
                 offset = (oh * 3600 + om * 60) * (b[i] == 45 ? -1 : 1)
                 i = j
             }
             guard i == b.count else { return nil }
         }
         let days = Civil.days(year: y, month: mo, day: d)
+        guard d <= 28 || Civil.date(days: days).day == d else { return nil }
         let seconds = days * 86_400 + h * 3600 + mi * 60 + sec - offset
         return Int64(seconds) * 1000 + Int64(millis)
     }

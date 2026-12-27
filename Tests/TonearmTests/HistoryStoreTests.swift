@@ -14,7 +14,11 @@ final class HistoryStoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    private func store() -> HistoryStore { HistoryStore(url: dir.appendingPathComponent("db/history.sqlite")) }
+    private func store(url: URL? = nil) -> HistoryStore {
+        let s = HistoryStore(url: url ?? dir.appendingPathComponent("db/history.sqlite"))
+        s.temporaryDirectory = dir
+        return s
+    }
 
     @discardableResult
     private func write(_ name: String, _ json: String) throws -> URL {
@@ -180,7 +184,7 @@ final class HistoryStoreTests: XCTestCase {
         }
         XCTAssertEqual(HistoryStore.schemaVersion, 1,
                        "a new schema needs a migration from v0.4.0's, and this test should open it with that migration")
-        let s = HistoryStore(url: url)
+        let s = store(url: url)
         XCTAssertEqual(try s.sync { try $0.countNow() }, 2)
         let utc = TimeZone(identifier: "UTC")!
         let stats = try s.sync { try $0.statsNow(for: .allTime, timeZone: utc) }
@@ -355,7 +359,7 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(stats.podcasts.ms, 1_500_000)
 
         // The other order gives the same result.
-        let other = HistoryStore(url: dir.appendingPathComponent("db2/history.sqlite"))
+        let other = store(url: dir.appendingPathComponent("db2/history.sqlite"))
         let ext = dir.appendingPathComponent("export/Spotify Extended Streaming History")
         _ = try other.sync { try $0.importNow(urls: [ext]) }
         _ = try other.sync { try $0.importNow(urls: [dir.appendingPathComponent("export/Spotify Account Data")]) }
@@ -426,6 +430,8 @@ final class HistoryStoreTests: XCTestCase {
     /// A zip that will not unpack leaves no unpacked folder behind, not even those of the
     /// zips before it in the same pick.
     func testFailedUnzipLeavesNothingBehind() throws {
+        let s = store()
+        XCTAssertNotEqual(s.temporaryDirectory, FileManager.default.temporaryDirectory)
         try write("Streaming_History_Audio_2024_0.json", extended)
         let good = dir.appendingPathComponent("good.zip")
         let p = Process()
@@ -437,11 +443,11 @@ final class HistoryStoreTests: XCTestCase {
         let bad = dir.appendingPathComponent("bad.zip")
         try Data("not a zip".utf8).write(to: bad)
         func unpacked() throws -> Set<String> {
-            Set(try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)
+            Set(try FileManager.default.contentsOfDirectory(atPath: s.temporaryDirectory.path)
                 .filter { $0.hasPrefix("tonearm-import-") })
         }
         let before = try unpacked()
-        XCTAssertThrowsError(try store().sync { try $0.importNow(urls: [good, bad]) })
+        XCTAssertThrowsError(try s.sync { try $0.importNow(urls: [good, bad]) })
         XCTAssertTrue(try unpacked().isSubset(of: before))
     }
 
@@ -687,6 +693,17 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertTrue(exists(other))
     }
 
+    func testSkipsOutOfRangePlayTimes() throws {
+        let json = """
+        [{"endTime": "2024-03-01 10:03", "trackName": "One", "msPlayed": 9223372036854775807},
+         {"ts": "2024-03-01T10:03:20Z", "master_metadata_track_name": "Two", "ms_played": "1e30"},
+         {"endTime": "2024-03-01 10:04", "trackName": "Three", "msPlayed": "30000"}]
+        """
+        let parsed = try ExportParser.parse(Data(json.utf8))
+        XCTAssertEqual(parsed.skipped, 2)
+        XCTAssertEqual(parsed.records.map(\.msPlayed), [30_000])
+    }
+
     func testTimestamps() {
         XCTAssertEqual(Timestamp.parse("1970-01-01T00:00:00Z"), 0)
         XCTAssertEqual(Timestamp.parse("2024-03-01T10:03:20Z"), 1_709_287_400_000)
@@ -694,6 +711,11 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(Timestamp.parse("2024-03-01T10:03:20.5Z"), 1_709_287_400_500)
         XCTAssertEqual(Timestamp.parse("2024-03-01T15:03:20+05:00"), 1_709_287_400_000)
         XCTAssertEqual(Timestamp.parse("2024-02-29T00:00:00Z"), 1_709_164_800_000)
+        XCTAssertNil(Timestamp.parse("2023-02-29 10:03"))
+        XCTAssertNil(Timestamp.parse("2024-04-31T00:00:00Z"))
+        XCTAssertNil(Timestamp.parse("2024-03-01T10:03:20+24:00"))
+        XCTAssertNil(Timestamp.parse("2024-03-01T10:03:20-05:60"))
+        XCTAssertNil(Timestamp.parse("2024-03-01T10:03:20+05:"))
         XCTAssertNil(Timestamp.parse("2024-13-01T00:00:00Z"))
         XCTAssertNil(Timestamp.parse("yesterday"))
         XCTAssertNil(Timestamp.parse("2024-03-01T10:03:20Zjunk"))
@@ -784,6 +806,12 @@ final class HistoryStoreReadTests: XCTestCase {
 }
 
 final class HistoryExportTests: XCTestCase {
+    func testCSVQuotesSeparatorsInsideGraphemeClusters() {
+        XCTAssertEqual(HistoryStore.csvField("One\r\nTwo"), "\"One\r\nTwo\"")
+        XCTAssertEqual(HistoryStore.csvField("One,\u{301}Two"), "\"One,\u{301}Two\"")
+        XCTAssertEqual(HistoryStore.csvField("One\"\u{301}Two"), "\"One\"\"\u{301}Two\"")
+    }
+
     func testCSVTextNeverRunsAsAFormula() {
         XCTAssertEqual(HistoryStore.csvField("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"")
         XCTAssertEqual(HistoryStore.csvField("+44"), "'+44")
