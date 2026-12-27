@@ -97,7 +97,7 @@ final class HistorySettingsModel: ObservableObject {
         progress = nil
         note = nil
         do {
-            let (result, plays) = try await store.importCountingPlays(urls: urls) { p in
+            let (result, plays) = try await store.importCountingPlays(urls: urls) { [weak self] p in
                 // On the store's queue.
                 Task { @MainActor [weak self] in
                     if self?.isImporting == true { self?.progress = p }
