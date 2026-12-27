@@ -128,6 +128,7 @@ final class CoverStoreTests: XCTestCase {
 
     func testKeepsReadsAndDeletesWithTheHistory() async throws {
         let store = HistoryStore(url: dir.appendingPathComponent("history.sqlite"))
+        store.temporaryDirectory = dir
         let url = "https://i.scdn.co/image/ab67616d0000b273aaaa"
         XCTAssertEqual(store.covers.directory, dir.appendingPathComponent("Covers", isDirectory: true))
         let nothing = await store.covers.data(for: url)
@@ -302,6 +303,7 @@ final class LinerNotesModelTests: XCTestCase {
         [{"endTime": "2023-12-31 19:30", "artistName": "A", "trackName": "T", "msPlayed": 60000}]
         """.utf8).write(to: file)
         let store = HistoryStore(url: dir.appendingPathComponent("db/history.sqlite"))
+        store.temporaryDirectory = dir
         _ = try store.sync { try $0.importNow(urls: [file]) }
 
         var zone = utc
@@ -314,7 +316,7 @@ final class LinerNotesModelTests: XCTestCase {
 
         zone = TimeZone(identifier: "Asia/Tashkent")!
         center.post(name: .NSSystemTimeZoneDidChange, object: nil)
-        try await until { m.years == [2024] }
+        try await until { m.years == [2024] && !m.loadingStats }
         XCTAssertEqual(m.timeZone.identifier, "Asia/Tashkent")
         XCTAssertEqual(m.period, .year(2024))
         XCTAssertEqual(m.stats?.period, "year:2024")

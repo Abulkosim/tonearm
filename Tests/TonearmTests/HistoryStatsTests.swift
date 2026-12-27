@@ -24,6 +24,7 @@ final class HistoryStatsTests: XCTestCase {
         [{"endTime": "2024-01-01 12:00", "podcastName": "Show", "episodeName": "Ep", "msPlayed": 3600000}]
         """.utf8).write(to: dir.appendingPathComponent("StreamingHistory_podcast_0.json"))
         store = HistoryStore(url: dir.appendingPathComponent("history.sqlite"))
+        store.temporaryDirectory = dir
         _ = try store.sync { try $0.importNow(urls: [dir]) }
     }
 

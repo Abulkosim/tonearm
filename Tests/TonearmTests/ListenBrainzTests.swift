@@ -549,6 +549,7 @@ final class ListenBrainzSyncTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: rows).write(to: folder.appendingPathComponent("Streaming_History_Audio_2020_0.json"))
         let store = HistoryStore(url: dir.appendingPathComponent("db/history.sqlite"))
+        store.temporaryDirectory = dir
         let result = try store.sync { try $0.importNow(urls: [folder]) }
         XCTAssertEqual(result.added, 2_805)
         return store
@@ -764,6 +765,7 @@ final class ListenBrainzSyncTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: account)
             .write(to: folder.appendingPathComponent("StreamingHistory_music_0.json"))
         let store = HistoryStore(url: dir.appendingPathComponent("db/history.sqlite"))
+        store.temporaryDirectory = dir
         XCTAssertEqual(try store.sync { try $0.importNow(urls: [folder]) }.added, 8)
 
         let s = sync(source: store)
