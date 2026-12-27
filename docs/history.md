@@ -17,7 +17,7 @@ For each song or podcast episode you play while Tonearm is running:
 
 Tonearm counts only time the song was playing. Pauses, skipping ahead and sleep add nothing. Ads are never recorded.
 
-A song you played for 30 seconds or more is a play, as Spotify counts streams. Settings and Liner Notes both count plays. Shorter plays and podcast episodes are kept too, as other entries: they add to your minutes, and podcasts get their own line.
+A song you played for 30 seconds or more is a play, as Spotify counts streams. Settings and Liner Notes both count plays. Shorter plays add to your music minutes. Liner Notes shows podcast minutes separately. Tonearm skips live listens under a second.
 
 Tonearm asks the Spotify app on your Mac what is playing, the same way it shows the player. It can't see Spotify on your phone or in a browser. To get those, import your Spotify data.
 
@@ -45,7 +45,7 @@ A new install has no history. Spotify will send you all of it:
 
 You can import the same files twice, or both kinds of export. Tonearm keeps one copy of each play. When a play is in the export and Tonearm also recorded it, the export's copy wins: Spotify's own numbers are more exact.
 
-The import reads the .zip on your Mac and keeps only the listening history. If Tonearm is stopped in the middle, nothing of that import is kept, and the unpacked copy of your download in the temporary folder is removed at the next import or launch.
+The import reads the .zip on your Mac and keeps only the listening history. If Tonearm stops in the middle, the database keeps none of that import. At each launch or import, Tonearm removes unpacked copies left in the temporary folder for at least an hour.
 
 ### What Spotify's files look like
 
@@ -81,7 +81,7 @@ Deleting does not remove listens already sent to ListenBrainz. Delete those on l
 
 ## ListenBrainz
 
-[ListenBrainz](https://listenbrainz.org) is an open, non-profit site that keeps your listening history in public, like Last.fm. Tonearm can send your listens there. It is off by default. Nothing leaves your Mac until you turn it on.
+[ListenBrainz](https://listenbrainz.org) is an open, non-profit site that keeps your listening history in public, like Last.fm. Tonearm can send your listens there. It is off by default. No listens go to ListenBrainz until you connect.
 
 To turn it on:
 
@@ -92,18 +92,18 @@ Tonearm checks the token with ListenBrainz before it keeps it. It keeps the toke
 
 What it sends, following the [ListenBrainz API rules](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html):
 
-- When a song starts, "playing now": the title, artist, album, length and Spotify link.
+- A "playing now" message with the title and artist, plus the album, length and Spotify link when available. Each message includes Tonearm’s name and version and identifies Spotify as the player and music service.
 - Once you have listened to half the song or 4 minutes, whichever is less, the listen itself, with the time it started. Each play is sent once.
 - Podcasts are not sent.
 - While Record listening is off, new plays are not recorded, so they are not sent either. Listens already waiting still go out.
 
-If you are offline, or ListenBrainz is down, listens wait in `listenbrainz.json` and Tonearm tries again later: after 15 seconds, then 30, then 1 minute, doubling up to every 15 minutes. A listen leaves the queue only after ListenBrainz has accepted it, so quitting Tonearm or restarting the Mac loses nothing. Tonearm also follows the rate limit headers ListenBrainz sends and never makes more than one request a second.
+If you are offline, or ListenBrainz is down, listens wait in `listenbrainz.json` and Tonearm tries again later: after 15 seconds, then 30, then 1 minute, doubling up to every 15 minutes. The queue survives a restart. If ListenBrainz refuses an individual listen, Tonearm sets it aside in the same file and stops retrying it. Tonearm waits at least a second between submissions and follows the rate limits ListenBrainz sends.
 
 If ListenBrainz stops accepting the token, Tonearm stops sending and asks for a new token. New plays still wait in the queue and go out once you paste a new one. Remove token deletes the old token and the queue.
 
-**Send earlier listens.** Once connected, this sends what is stored but was not sent as you played: everything from before you connected, such as an imported Spotify export, and anything played while Send to ListenBrainz was off. It sends 1,000 listens per request, as ListenBrainz's "import" kind, and remembers where it got to, so it goes on after a quit or an error.
+**Send earlier listens.** Once connected, this sends what is stored but was not sent as you played: everything from before you connected, such as an imported Spotify export, and anything played while Send to ListenBrainz was off. It sends up to 1,000 listens per request, as ListenBrainz's "import" kind, and remembers where it got to, so it goes on after a quit or an error.
 
-The same rule applies: half the song or 4 minutes, and never under 30 seconds. Spotify's export doesn't include song lengths, so Tonearm works them out:
+Earlier listens need to reach half the song or 4 minutes, whichever is less. They also need at least 30 seconds. Spotify's export doesn't include song lengths, so Tonearm works them out:
 
 - The extended streaming history says how each play ended. A play that ran to the end of the song gives its length. A play counts if it reached half of that. A song you never played to the end needs 4 minutes, so songs you always skipped are not sent.
 - The account data download doesn't say how a play ended. For those, the longest time you ever played the song stands in for its length. A song you played once counts if you played it for 30 seconds or more.

@@ -36,7 +36,7 @@ Then macOS asks "Tonearm wants to control Spotify". Click OK. Tonearm needs this
 
 ### Where is it?
 
-In the menu bar at the top right of the screen, next to the clock. Tonearm has no Dock icon and no main window. Click the song title, or the disc icon when nothing is playing, to open the player. The first time you open Tonearm, a short welcome window shows where it is.
+In the menu bar at the top right of the screen, next to the clock. The player has no Dock icon. One appears when you open Liner Notes. Click the song title, or the disc icon when nothing is playing, to open the player. The first time you open Tonearm, a short welcome window shows where it is.
 
 On a MacBook with a notch, a full menu bar hides icons behind the notch. If you can't see Tonearm, quit a few other menu bar apps, or hide system icons in System Settings → Control Center. Once you see it, choose Icon only in Tonearm's settings to keep it short.
 
@@ -66,7 +66,7 @@ The pictures here are rendered by the app from a made-up history. The artists an
 
 Tonearm checks for updates once a day and installs them itself. To check now, open the player, click the gear and click Check for Updates…. Updates keep the Spotify permission.
 
-If you have v0.2.0 or earlier, install the latest version once by hand as above. Quit the old one first (gear → Quit Tonearm). From then on it updates itself.
+If you have v0.2.0 or earlier, quit Tonearm first (gear → Quit Tonearm). Those versions have no updater, and [v0.3.0 quits on launch](changelogs/v0.3.1.md). In either case, install the latest version once by hand as above. From then on it updates itself.
 
 ## Shortcuts
 
@@ -101,7 +101,7 @@ Your listening history stays in `~/Library/Application Support/Tonearm`. See [do
 
 ## Uninstall
 
-With Homebrew:
+With Homebrew, `--zap` deletes your listening history too. It leaves the ListenBrainz token in your Keychain. To remove it, run the `security` command below.
 
 ```sh
 brew uninstall --zap --cask tonearm
