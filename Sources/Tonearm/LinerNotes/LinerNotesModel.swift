@@ -312,9 +312,9 @@ final class LinerNotesModel: ObservableObject {
         guard let store, !urls.isEmpty else { return }
         if case .running = importState { return }
         importState = .running(filesDone: 0, filesTotal: 0, rowsRead: 0)
-        Task {
+        Task { [self] in
             do {
-                let (result, plays) = try await store.importCountingPlays(urls: urls) { p in
+                let (result, plays) = try await store.importCountingPlays(urls: urls) { [weak self] p in
                     Task { @MainActor [weak self] in
                         guard let self, case .running = self.importState else { return }
                         self.importState = .running(filesDone: p.filesDone, filesTotal: p.filesTotal,

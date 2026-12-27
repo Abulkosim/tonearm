@@ -602,7 +602,7 @@ final class PlayerModel: ObservableObject {
             return
         }
         // Keep the old cover until the new one arrives, so it does not flash empty.
-        URLSession.shared.dataTask(with: url) { data, response, _ in
+        URLSession.shared.dataTask(with: url) { [weak self] data, response, _ in
             let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
             let data = ok ? data : nil
             // Decode and pick colors here, off the main thread.
